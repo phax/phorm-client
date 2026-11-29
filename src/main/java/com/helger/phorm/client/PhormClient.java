@@ -90,7 +90,7 @@ import com.helger.xml.microdom.IMicroDocument;
  * offers and the only one that can be converted into the phive and ddd object models. The
  * <code>...AsXML</code>, <code>...AsHtml</code> and <code>...AsPdf</code> variants exist for
  * callers that want to store, display or print the server rendered representation instead. The
- * <code>...AsPdf</code> variants require phorm 2.3.0 or later.
+ * <code>...AsPdf</code> variants require phorm 3.0.0 or later.
  * <p>
  * Every method that returns a typed result takes the payload as a <code>byte []</code> or as an
  * {@link IHasInputStream}. The latter is streamed to phorm, so a large document is never held in
@@ -598,12 +598,12 @@ public class PhormClient implements AutoCloseable
     final PhormRawResponse aResponse = _post (sPath, sQuery, aEntity, EPhormResponseFormat.PDF);
     _checkForError (aResponse, EPhormResponseFormat.PDF);
 
-    // phorm before 2.3.0 does not know PDF and falls back to JSON
+    // phorm before 3.0.0 does not know PDF and falls back to JSON
     if (!aResponse.hasMimeType (EPhormResponseFormat.PDF.getMimeType ()))
       throw new PhormClientException (EPhormErrorType.RESPONSE_ERROR,
                                       "phorm did not answer with a PDF but with '" +
                                                                       aResponse.getContentType () +
-                                                                      "' - PDF reports require phorm 2.3.0 or later",
+                                                                      "' - PDF reports require phorm 3.0.0 or later",
                                       aResponse);
 
     // The body was read for this call only, so it does not need to be copied
@@ -1098,7 +1098,7 @@ public class PhormClient implements AutoCloseable
   /**
    * Validate an XML document and get the server rendered PDF report. Calls
    * <code>POST /api/validate/{vesid}</code> with <code>Accept: application/pdf</code>. Requires
-   * phorm 2.3.0 or later.
+   * phorm 3.0.0 or later.
    *
    * @param aVESID
    *        The rule set to validate against. May not be <code>null</code>.
@@ -1107,7 +1107,7 @@ public class PhormClient implements AutoCloseable
    * @return The bytes of the ready to print PDF report. Never <code>null</code>.
    * @throws PhormClientException
    *         With {@link EPhormErrorType#RESPONSE_ERROR} if phorm does not answer with a PDF (older
-   *         than 2.3.0), or on any of the problems listed at
+   *         than 3.0.0), or on any of the problems listed at
    *         {@link #validate(DVRCoordinate, byte[])}.
    * @since 1.1.0
    */
@@ -1262,14 +1262,14 @@ public class PhormClient implements AutoCloseable
   /**
    * Determine the document type, validate, and get the server rendered PDF report. Calls
    * <code>POST /api/dd_and_validate</code> with <code>Accept: application/pdf</code>. Requires
-   * phorm 2.3.0 or later.
+   * phorm 3.0.0 or later.
    *
    * @param aPayload
    *        The XML document to be validated. May not be <code>null</code>.
    * @return The bytes of the ready to print PDF report. Never <code>null</code>.
    * @throws PhormClientException
    *         With {@link EPhormErrorType#RESPONSE_ERROR} if phorm does not answer with a PDF (older
-   *         than 2.3.0), or on any of the problems listed at {@link #determineAndValidate(byte[])}.
+   *         than 3.0.0), or on any of the problems listed at {@link #determineAndValidate(byte[])}.
    * @since 1.1.0
    */
   public byte @NonNull [] determineAndValidateAsPdf (final byte @NonNull [] aPayload) throws PhormClientException
@@ -1530,7 +1530,7 @@ public class PhormClient implements AutoCloseable
 
   /**
    * Validate a hybrid PDF invoice with the phorm side default country rules and get the server
-   * rendered PDF report. Requires phorm 2.3.0 or later.
+   * rendered PDF report. Requires phorm 3.0.0 or later.
    *
    * @param aPayload
    *        The PDF document to be validated. May not be <code>null</code>.
@@ -1548,7 +1548,7 @@ public class PhormClient implements AutoCloseable
   /**
    * Validate a hybrid PDF invoice and get the server rendered PDF report. Calls
    * <code>POST /api/hybrid_validate</code> with <code>Accept: application/pdf</code>. Requires
-   * phorm 2.3.0 or later.
+   * phorm 3.0.0 or later.
    *
    * @param aPayload
    *        The PDF document to be validated. May not be <code>null</code>.
@@ -1557,7 +1557,7 @@ public class PhormClient implements AutoCloseable
    * @return The bytes of the ready to print PDF report. Never <code>null</code>.
    * @throws PhormClientException
    *         With {@link EPhormErrorType#RESPONSE_ERROR} if phorm does not answer with a PDF (older
-   *         than 2.3.0), or on any of the problems listed at
+   *         than 3.0.0), or on any of the problems listed at
    *         {@link #hybridValidate(byte[], EPhormHybridCountry)}.
    * @since 1.1.0
    */
@@ -1571,7 +1571,7 @@ public class PhormClient implements AutoCloseable
 
   /**
    * Validate a hybrid PDF invoice against the rules of an arbitrary country and get the server
-   * rendered PDF report. Requires phorm 2.3.0 or later.
+   * rendered PDF report. Requires phorm 3.0.0 or later.
    *
    * @param aPayload
    *        The PDF document to be validated. May not be <code>null</code>.

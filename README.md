@@ -95,7 +95,7 @@ verification service that is merely down must not turn into a rejected document.
 | `POST /api/admin/repositories/reload` | `reloadAdminRepositories ()` |
 
 `getServerVersion ()` returns the major and minor version of phorm, so a caller can check for a
-feature before using it - `isAtLeast (2, 3)` for the admin APIs, for example. phorm does not disclose
+feature before using it - `isAtLeast (3, 0)` for the admin APIs, for example. phorm does not disclose
 the micro version. `getServerVersionAsText ()` requests the
 `text/plain` representation and returns it as is, e.g. `2.3`. A phorm without this API answers HTTP
 404, and both methods then return `null`.
@@ -126,9 +126,9 @@ learns about after this release is then passed on without a new version of this 
 falls back to its default for anything it does not know.
 
 The `...AsPdf` variants request `Accept: application/pdf` and return the bytes of the server rendered
-PDF report, e.g. to archive or forward it. They require phorm 2.3.0 or later. An older phorm ignores
+PDF report, e.g. to archive or forward it. They require phorm 3.0.0 or later. An older phorm ignores
 the PDF request and answers with JSON; that is a `PhormClientException` of type `RESPONSE_ERROR`
-naming the required version, so check `getServerVersion ()` with `isAtLeast (2, 3)` first if the target
+naming the required version, so check `getServerVersion ()` with `isAtLeast (3, 0)` first if the target
 version is unknown. As for the other representations, an invalid document answered with HTTP 400
 and a PDF body is a regular result.
 
@@ -223,7 +223,7 @@ Add the following to your `pom.xml` to use this artifact, replacing `x.y.z` with
 
 # News and noteworthy
 
-v1.1.0 - work in progress
+v1.1.0 - 2026-11-29
 * Added the admin APIs `GET /api/admin/repositories` (`getAdminRepositories ()`) and
   `POST /api/admin/repositories/reload` (`reloadAdminRepositories ()`), using the new builder
   property `adminToken`
@@ -231,8 +231,8 @@ v1.1.0 - work in progress
   `getErrors ()`, not an exception
 * Added `getServerVersion ()` for the `GET /api/get/version` API of phorm 2.2.18 and later
   ([phorm #25](https://github.com/phax/phorm/issues/25)), returning the major and minor version as
-  `PhormServerVersion`, or `null` for a phorm without this API. `getServerVersionAsText ()` returns
-  the `text/plain` representation, e.g. `2.3`
+  `PhormServerVersion`, or `null` for a phorm without this API.
+  `getServerVersionAsText ()` returns the `text/plain` representation, e.g. `3.0`
 * Added `isAlive ()` for the liveness API `GET /ping`, returning `true` if phorm answers `pong`
 * Added `isReady ()` for the readiness API `GET /ready` of phorm 2.2.18 and later
   ([phorm #26](https://github.com/phax/phorm/issues/26)), returning `true` for HTTP 200 and `false`
@@ -240,25 +240,21 @@ v1.1.0 - work in progress
 * Added `PhormVESID.getRepositoryID ()` and `isBuiltIn ()`, filled from the `repository` field of
   `/api/get/vesids`
 * The response body is read with an upper bound, configurable with the new builder property
-  `maxResponseSize` (default `CPhormClient.DEFAULT_MAX_RESPONSE_SIZE`, 10 MB). A larger response
-  fails with a `PhormClientException` of type `RESPONSE_ERROR`. This replaces the deprecated
-  `EntityUtils.toByteArray` ([#3](https://github.com/phax/phorm-client/issues/3))
+  `maxResponseSize` (default `CPhormClient.DEFAULT_MAX_RESPONSE_SIZE`, 10 MB).
+  A larger response fails with a `PhormClientException` of type `RESPONSE_ERROR`.
+  This replaces the deprecated `EntityUtils.toByteArray` ([#3](https://github.com/phax/phorm-client/issues/3))
 * Added `validateAsPdf (...)`, `determineAndValidateAsPdf (...)` and `hybridValidateAsPdf (...)` for
-  the PDF validation reports of phorm 2.3.0 and later, and `EPhormResponseFormat.PDF`
+  the PDF validation reports of phorm 3.0.0 and later, and `EPhormResponseFormat.PDF`
 
 v1.0.0 - 2026-09-28
 * Initial release
 * Covers all five phorm REST APIs in JSON, XML and HTML representation
 * Returns the regular phive `ValidationResultList` and ddd `DocumentDetails` object models
-* Treats a content wise invalid document as a regular result instead of an error, so the findings of
-  an HTTP 400 answer are not lost
-* Payloads may be passed as `IHasInputStream` and are then streamed, so a large document is never
-  held in memory as a whole. This replaces the previous `IReadableResource` overloads, which
-  materialized the payload
-* The hybrid PDF country may be passed as a plain `String` besides `EPhormHybridCountry`, so a
-  country added to the phorm side rules later needs no new version of this library
-* `PhormClientException` carries an `EPhormErrorType` that tells a faulty request, an unavailable
-  service and an unusable answer apart
+* Treats a content wise invalid document as a regular result instead of an error, so the findings of an HTTP 400 answer are not lost
+* Payloads may be passed as `IHasInputStream` and are then streamed, so a large document is never held in memory as a whole.
+  This replaces the previous `IReadableResource` overloads, which materialized the payload
+* The hybrid PDF country may be passed as a plain `String` besides `EPhormHybridCountry`, so a country added to the phorm side rules later needs no new version of this library
+* `PhormClientException` carries an `EPhormErrorType` that tells a faulty request, an unavailable service and an unusable answer apart
 
 ---
 

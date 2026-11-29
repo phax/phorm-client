@@ -74,7 +74,7 @@ public final class PhormClientPdfTest
     // The API path selects the behaviour
     m_aServer.createContext ("/valid", x -> _send (x, CHttp.HTTP_OK, "application/pdf", PDF));
     m_aServer.createContext ("/invalid", x -> _send (x, CHttp.HTTP_BAD_REQUEST, "application/pdf", PDF));
-    // phorm before 2.3.0 ignores the PDF request and answers with JSON
+    // phorm before 3.0.0 ignores the PDF request and answers with JSON
     m_aServer.createContext ("/old",
                              x -> _send (x,
                                          CHttp.HTTP_OK,
@@ -162,7 +162,7 @@ public final class PhormClientPdfTest
   @Test
   public void testOldPhorm ()
   {
-    _assertError ("/old", EPhormErrorType.RESPONSE_ERROR, "require phorm 2.3.0 or later");
+    _assertError ("/old", EPhormErrorType.RESPONSE_ERROR, "require phorm 3.0.0 or later");
   }
 
   @Test

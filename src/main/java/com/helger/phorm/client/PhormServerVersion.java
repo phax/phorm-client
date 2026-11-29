@@ -76,7 +76,7 @@ public class PhormServerVersion implements Comparable <PhormServerVersion>
 
   /**
    * Check if this version is the provided one or a later one. Use it to check whether a feature is
-   * available, e.g. <code>isAtLeast (2, 3)</code> for the admin APIs.
+   * available, e.g. <code>isAtLeast (3, 0)</code> for the admin APIs.
    *
    * @param nMajor
    *        The minimum major version.
