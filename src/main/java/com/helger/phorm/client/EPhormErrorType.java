@@ -50,8 +50,9 @@ public enum EPhormErrorType implements IHasID <String>
   SERVICE_UNAVAILABLE ("unavailable"),
   /**
    * phorm answered, but the answer could not be used: an unexpected status code, or a body that is
-   * not the requested representation. Use {@link PhormClientException#getResponse()} to see what
-   * was actually received.
+   * not the requested representation, or a body that exceeds the configured maximum response size.
+   * Use {@link PhormClientException#getResponse()} to see what was actually received - for a body
+   * that was too large, only the status code is available.
    */
   RESPONSE_ERROR ("response");
 

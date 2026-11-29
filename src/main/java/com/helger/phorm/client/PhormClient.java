@@ -31,7 +31,6 @@ import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
 import org.apache.hc.core5.http.io.entity.EntityTemplate;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.entity.InputStreamEntity;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -130,19 +129,66 @@ public class PhormClient implements AutoCloseable
   private final String m_sToken;
   private final String m_sAdminToken;
   private final IIdentifierFactory m_aIdentifierFactory;
+  private final long m_nMaxResponseSize;
   private final HttpClientManager m_aHCM;
   private final boolean m_bOwnsHCM;
+
+  /**
+   * Thrown by the {@link PhormResponseHandler} if a response body exceeds the maximum response
+   * size. It is an {@link IOException}, because that is all a response handler may throw, and is
+   * turned into a {@link PhormClientException} of type {@link EPhormErrorType#RESPONSE_ERROR}.
+   *
+   * @author Philip Helger
+   */
+  @VisibleForTesting
+  static final class ResponseTooLargeException extends IOException
+  {
+    private final int m_nStatusCode;
+
+    ResponseTooLargeException (final int nStatusCode, @NonNull final String sMessage)
+    {
+      super (sMessage);
+      m_nStatusCode = nStatusCode;
+    }
+
+    int getStatusCode ()
+    {
+      return m_nStatusCode;
+    }
+  }
 
   /**
    * Response handler that never fails on the status code. phorm answers an invalid document with
    * HTTP 400 and a regular result body, so the decision whether a status is an error can only be
    * made once the content type is known.
+   * <p>
+   * The body is read up to the maximum response size only. A larger body - announced by the
+   * <code>Content-Length</code> header or detected while reading - aborts the request, so that the
+   * connection is discarded instead of the rest of the body being read to reuse it.
    *
    * @author Philip Helger
    */
-  private static final class PhormResponseHandler implements HttpClientResponseHandler <PhormRawResponse>
+  @VisibleForTesting
+  static final class PhormResponseHandler implements HttpClientResponseHandler <PhormRawResponse>
   {
-    static final PhormResponseHandler INSTANCE = new PhormResponseHandler ();
+    private final HttpUriRequest m_aRequest;
+    private final long m_nMaxResponseSize;
+
+    PhormResponseHandler (@NonNull final HttpUriRequest aRequest, final long nMaxResponseSize)
+    {
+      ValueEnforcer.notNull (aRequest, "Request");
+      ValueEnforcer.isGT0 (nMaxResponseSize, "MaxResponseSize");
+      m_aRequest = aRequest;
+      m_nMaxResponseSize = nMaxResponseSize;
+    }
+
+    @NonNull
+    private ResponseTooLargeException _abort (final int nStatusCode, @NonNull final String sMessage)
+    {
+      // Closes the connection immediately - a graceful close would read the remaining body
+      m_aRequest.abort ();
+      return new ResponseTooLargeException (nStatusCode, sMessage);
+    }
 
     @NonNull
     public PhormRawResponse handleResponse (@NonNull final ClassicHttpResponse aHttpResponse) throws IOException
@@ -167,7 +213,33 @@ public class PhormClient implements AutoCloseable
                      ex.getClass ().getName ());
       }
 
-      final byte [] aBody = EntityUtils.toByteArray (aEntity);
+      // Early check without reading anything
+      final long nContentLength = aEntity.getContentLength ();
+      if (nContentLength > m_nMaxResponseSize)
+        throw _abort (nStatusCode,
+                      "The phorm response announces " +
+                                   nContentLength +
+                                   " bytes, which exceeds the maximum response size of " +
+                                   m_nMaxResponseSize +
+                                   " bytes");
+
+      final byte [] aBody;
+      try (final InputStream aIS = aEntity.getContent ())
+      {
+        if (aIS == null)
+          aBody = null;
+        else
+        {
+          // Read one byte more than allowed, to tell "exactly at the limit" from "above the limit".
+          // A byte array cannot hold more than Integer.MAX_VALUE bytes anyway.
+          final int nReadLimit = m_nMaxResponseSize >= Integer.MAX_VALUE ? Integer.MAX_VALUE
+                                                                         : (int) m_nMaxResponseSize + 1;
+          aBody = aIS.readNBytes (nReadLimit);
+          if (aBody.length > m_nMaxResponseSize)
+            throw _abort (nStatusCode,
+                          "The phorm response exceeds the maximum response size of " + m_nMaxResponseSize + " bytes");
+        }
+      }
       return new PhormRawResponse (nStatusCode, aEntity.getContentType (), aCharset, aBody);
     }
   }
@@ -184,9 +256,17 @@ public class PhormClient implements AutoCloseable
    *        <code>phorm.api.requiredtoken</code>. May be <code>null</code> only if the target
    *        instance requires no token.
    */
+  @Deprecated (forRemoval = true, since = "1.1.0")
   public PhormClient (@NonNull @Nonempty final String sBaseURL, @Nullable final String sToken)
   {
-    this (sBaseURL, CPhormClient.DEFAULT_API_PATH, sToken, null, SimpleIdentifierFactory.INSTANCE, null, null);
+    this (sBaseURL,
+          CPhormClient.DEFAULT_API_PATH,
+          sToken,
+          null,
+          SimpleIdentifierFactory.INSTANCE,
+          CPhormClient.DEFAULT_MAX_RESPONSE_SIZE,
+          null,
+          null);
   }
 
   /**
@@ -209,6 +289,7 @@ public class PhormClient implements AutoCloseable
    *        An externally managed connection pool. If provided, it is <b>not</b> closed by
    *        {@link #close()}. May be <code>null</code>.
    */
+  @Deprecated (forRemoval = true, since = "1.1.0")
   protected PhormClient (@NonNull @Nonempty final String sBaseURL,
                          @NonNull @Nonempty final String sAPIPath,
                          @Nullable final String sToken,
@@ -216,7 +297,14 @@ public class PhormClient implements AutoCloseable
                          @Nullable final HttpClientSettings aHttpClientSettings,
                          @Nullable final HttpClientManager aHttpClientManager)
   {
-    this (sBaseURL, sAPIPath, sToken, null, aIdentifierFactory, aHttpClientSettings, aHttpClientManager);
+    this (sBaseURL,
+          sAPIPath,
+          sToken,
+          null,
+          aIdentifierFactory,
+          CPhormClient.DEFAULT_MAX_RESPONSE_SIZE,
+          aHttpClientSettings,
+          aHttpClientManager);
   }
 
   /**
@@ -237,6 +325,11 @@ public class PhormClient implements AutoCloseable
    * @param aIdentifierFactory
    *        The identifier factory used to parse the participant, document type and process
    *        identifiers of the determined document details. May not be <code>null</code>.
+   * @param nMaxResponseSize
+   *        The maximum size of a response body in bytes, usually
+   *        {@link CPhormClient#DEFAULT_MAX_RESPONSE_SIZE}. A larger response fails with a
+   *        {@link PhormClientException} of type {@link EPhormErrorType#RESPONSE_ERROR}. Must be
+   *        &gt; 0.
    * @param aHttpClientSettings
    *        The HTTP settings to create an own connection pool from. Ignored if
    *        <code>aHttpClientManager</code> is provided. May be <code>null</code>.
@@ -250,18 +343,21 @@ public class PhormClient implements AutoCloseable
                          @Nullable final String sToken,
                          @Nullable final String sAdminToken,
                          @NonNull final IIdentifierFactory aIdentifierFactory,
+                         final long nMaxResponseSize,
                          @Nullable final HttpClientSettings aHttpClientSettings,
                          @Nullable final HttpClientManager aHttpClientManager)
   {
     ValueEnforcer.notEmpty (sBaseURL, "BaseURL");
     ValueEnforcer.notEmpty (sAPIPath, "APIPath");
     ValueEnforcer.notNull (aIdentifierFactory, "IdentifierFactory");
+    ValueEnforcer.isGT0 (nMaxResponseSize, "MaxResponseSize");
 
     m_sBaseURL = StringHelper.trimEnd (sBaseURL, "/");
     m_sAPIPath = sAPIPath;
     m_sToken = sToken;
     m_sAdminToken = sAdminToken;
     m_aIdentifierFactory = aIdentifierFactory;
+    m_nMaxResponseSize = nMaxResponseSize;
     if (aHttpClientManager != null)
     {
       m_aHCM = aHttpClientManager;
@@ -295,7 +391,14 @@ public class PhormClient implements AutoCloseable
 
     try
     {
-      return m_aHCM.execute (aRequest, PhormResponseHandler.INSTANCE);
+      return m_aHCM.execute (aRequest, new PhormResponseHandler (aRequest, m_nMaxResponseSize));
+    }
+    catch (final ResponseTooLargeException ex)
+    {
+      // phorm answered, but the body is not available
+      throw new PhormClientException (EPhormErrorType.RESPONSE_ERROR,
+                                      ex.getMessage (),
+                                      PhormRawResponse.createNoContent (ex.getStatusCode ()));
     }
     catch (final IOException ex)
     {
@@ -668,6 +771,15 @@ public class PhormClient implements AutoCloseable
   public final IIdentifierFactory getIdentifierFactory ()
   {
     return m_aIdentifierFactory;
+  }
+
+  /**
+   * @return The maximum size of a response body in bytes. Always &gt; 0.
+   * @since 1.1.0
+   */
+  public final long getMaxResponseSize ()
+  {
+    return m_nMaxResponseSize;
   }
 
   /**
@@ -1425,6 +1537,7 @@ public class PhormClient implements AutoCloseable
     private String m_sToken;
     private String m_sAdminToken;
     private IIdentifierFactory m_aIdentifierFactory = SimpleIdentifierFactory.INSTANCE;
+    private long m_nMaxResponseSize = CPhormClient.DEFAULT_MAX_RESPONSE_SIZE;
     private HttpClientSettings m_aHttpClientSettings;
     private HttpClientManager m_aHttpClientManager;
 
@@ -1505,6 +1618,22 @@ public class PhormClient implements AutoCloseable
     }
 
     /**
+     * @param n
+     *        The maximum size of a response body in bytes. A larger response is not read into
+     *        memory, but fails with a {@link PhormClientException} of type
+     *        {@link EPhormErrorType#RESPONSE_ERROR}. Must be &gt; 0. Defaults to
+     *        {@link CPhormClient#DEFAULT_MAX_RESPONSE_SIZE} (10 MB).
+     * @return this for chaining
+     * @since 1.1.0
+     */
+    @NonNull
+    public Builder maxResponseSize (final long n)
+    {
+      m_nMaxResponseSize = n;
+      return this;
+    }
+
+    /**
      * @param a
      *        The HTTP settings - timeouts, proxy, TLS - to create an own connection pool from.
      *        Ignored if an {@link HttpClientManager} is provided.
@@ -1539,12 +1668,15 @@ public class PhormClient implements AutoCloseable
         throw new IllegalStateException ("The phorm API path is required");
       if (m_aIdentifierFactory == null)
         throw new IllegalStateException ("The identifier factory is required");
+      if (m_nMaxResponseSize <= 0)
+        throw new IllegalStateException ("The maximum response size must be > 0");
 
       return new PhormClient (m_sBaseURL,
                               m_sAPIPath,
                               m_sToken,
                               m_sAdminToken,
                               m_aIdentifierFactory,
+                              m_nMaxResponseSize,
                               m_aHttpClientSettings,
                               m_aHttpClientManager);
     }

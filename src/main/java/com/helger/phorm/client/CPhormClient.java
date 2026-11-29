@@ -17,6 +17,7 @@
 package com.helger.phorm.client;
 
 import com.helger.annotation.concurrent.Immutable;
+import com.helger.base.CGlobal;
 
 /**
  * Constants for the phorm REST API.
@@ -31,6 +32,14 @@ public final class CPhormClient
 
   /** The default path below which all APIs reside */
   public static final String DEFAULT_API_PATH = "/api";
+
+  /**
+   * The default maximum size of a phorm response body in bytes (10 MB). A larger response is
+   * rejected instead of being read into memory.
+   *
+   * @since 1.1.0
+   */
+  public static final long DEFAULT_MAX_RESPONSE_SIZE = 10L * CGlobal.BYTES_PER_MEGABYTE;
 
   /**
    * Path of the liveness API. In contrast to all other paths it is relative to the base URL and not

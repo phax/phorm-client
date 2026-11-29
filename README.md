@@ -60,7 +60,7 @@ the identical call can ever help. Every exception therefore carries an `EPhormEr
 |---|---|---|
 | `REQUEST_ERROR` | phorm never produced a verdict because the request was faulty. Repeating it unchanged cannot help. | unreadable payload, unparsable or unresolvable VESID, payload that is not XML, missing or wrong `X-Token` (HTTP 403), any other 4xx |
 | `SERVICE_UNAVAILABLE` | phorm could not be reached, or reported itself as broken. Repeating the call later may succeed. | connection refused, timeout, any 5xx |
-| `RESPONSE_ERROR` | phorm answered, but the answer could not be used. | a body that is not the requested representation, an unexpected status code |
+| `RESPONSE_ERROR` | phorm answered, but the answer could not be used. | a body that is not the requested representation, a body larger than the maximum response size, an unexpected status code |
 
 This matters for a caller that has to decide between deferring a document and rejecting it - a
 verification service that is merely down must not turn into a rejected document.
@@ -188,8 +188,14 @@ PhormClient.builder ()
            .identifierFactory (SimpleIdentifierFactory.INSTANCE) // default
            .httpClientSettings (aHCS)               // timeouts, proxy, TLS
            .httpClientManager (aHCM)                // bring your own pool; not closed by close()
+           .maxResponseSize (10L * 1024 * 1024)     // default: 10 MB
            .build ();
 ```
+
+The maximum response size bounds the response body that is read into memory. A response announcing
+a larger `Content-Length` is rejected before its body is read, and a body without `Content-Length`
+(e.g. chunked) is rejected as soon as it exceeds the limit. Both fail with a `PhormClientException`
+of type `RESPONSE_ERROR`; the connection is closed instead of reading the rest of the body.
 
 The identifier factory parses the participant, document type and process identifiers of the
 determined document details. The default `SimpleIdentifierFactory` accepts any identifier; pass
@@ -226,6 +232,10 @@ v1.1.0 - work in progress
   for HTTP 503
 * Added `PhormVESID.getRepositoryID ()` and `isBuiltIn ()`, filled from the `repository` field of
   `/api/get/vesids`
+* The response body is read with an upper bound, configurable with the new builder property
+  `maxResponseSize` (default `CPhormClient.DEFAULT_MAX_RESPONSE_SIZE`, 10 MB). A larger response
+  fails with a `PhormClientException` of type `RESPONSE_ERROR`. This replaces the deprecated
+  `EntityUtils.toByteArray` ([#3](https://github.com/phax/phorm-client/issues/3))
 
 v1.0.0 - 2026-09-28
 * Initial release
