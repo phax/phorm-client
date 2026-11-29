@@ -186,6 +186,11 @@
               <path>forbidden-apis-java9.txt</path>
             </signaturesArtifact>
           </signaturesArtifacts>
+          <!-- These tests need a local HTTP server, and the JDK one is in com.sun.net.httpserver -->
+          <excludes>
+            <exclude>com/helger/phorm/client/PhormClientMaxResponseSizeTest*.class</exclude>
+            <exclude>com/helger/phorm/client/PhormClientPdfTest*.class</exclude>
+          </excludes>
         </configuration>
       </plugin>
     </plugins>

@@ -87,10 +87,10 @@ verification service that is merely down must not turn into a rejected document.
 | `GET /ready` | `isReady ()` |
 | `GET /api/get/version` | `getServerVersion ()`, `getServerVersionAsText ()` |
 | `GET /api/get/vesids` | `getAllVESIDs ()` / `getAllVESIDs (boolean)` |
-| `POST /api/validate/{vesid}` | `validate (...)`, `validateAsXML (...)`, `validateAsHtml (...)` |
+| `POST /api/validate/{vesid}` | `validate (...)`, `validateAsXML (...)`, `validateAsHtml (...)`, `validateAsPdf (...)` |
 | `POST /api/determinedoctype` | `determineDocumentDetails (...)`, `determineDocumentDetailsAsXML (...)` |
-| `POST /api/dd_and_validate` | `determineAndValidate (...)`, `determineAndValidateAsXML (...)`, `determineAndValidateAsHtml (...)` |
-| `POST /api/hybrid_validate` | `hybridValidate (...)`, `hybridValidateAsXML (...)`, `hybridValidateAsHtml (...)` |
+| `POST /api/dd_and_validate` | `determineAndValidate (...)`, `determineAndValidateAsXML (...)`, `determineAndValidateAsHtml (...)`, `determineAndValidateAsPdf (...)` |
+| `POST /api/hybrid_validate` | `hybridValidate (...)`, `hybridValidateAsXML (...)`, `hybridValidateAsHtml (...)`, `hybridValidateAsPdf (...)` |
 | `GET /api/admin/repositories` | `getAdminRepositories ()` |
 | `POST /api/admin/repositories/reload` | `reloadAdminRepositories ()` |
 
@@ -124,6 +124,13 @@ The country of `hybrid_validate` can be given as the `EPhormHybridCountry` enum 
 code comes from the processed data rather than from a decision in the code: a country that phorm
 learns about after this release is then passed on without a new version of this library, and phorm
 falls back to its default for anything it does not know.
+
+The `...AsPdf` variants request `Accept: application/pdf` and return the bytes of the server rendered
+PDF report, e.g. to archive or forward it. They require phorm 2.3.0 or later. An older phorm ignores
+the PDF request and answers with JSON; that is a `PhormClientException` of type `RESPONSE_ERROR`
+naming the required version, so check `getServerVersion ()` with `isAtLeast (2, 3)` first if the target
+version is unknown. As for the other representations, an invalid document answered with HTTP 400
+and a PDF body is a regular result.
 
 Every method that returns a typed result accepts the payload as a `byte []` or as an
 `IHasInputStream`. The latter is **streamed** to phorm, so a large document is never held in memory
@@ -236,6 +243,8 @@ v1.1.0 - work in progress
   `maxResponseSize` (default `CPhormClient.DEFAULT_MAX_RESPONSE_SIZE`, 10 MB). A larger response
   fails with a `PhormClientException` of type `RESPONSE_ERROR`. This replaces the deprecated
   `EntityUtils.toByteArray` ([#3](https://github.com/phax/phorm-client/issues/3))
+* Added `validateAsPdf (...)`, `determineAndValidateAsPdf (...)` and `hybridValidateAsPdf (...)` for
+  the PDF validation reports of phorm 2.3.0 and later, and `EPhormResponseFormat.PDF`
 
 v1.0.0 - 2026-09-28
 * Initial release

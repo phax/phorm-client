@@ -86,16 +86,17 @@ import com.helger.xml.microdom.IMicroDocument;
  * <li><code>POST /api/admin/repositories/reload</code> - {@link #reloadAdminRepositories()}</li>
  * </ul>
  * <p>
- * Internally JSON is always requested, because it is the most compact of the three representations
- * phorm offers and the only one that can be converted into the phive and ddd object models. The
- * <code>...AsXML</code> and <code>...AsHtml</code> variants exist for callers that want to store or
- * display the server rendered representation instead.
+ * Internally JSON is always requested, because it is the most compact of the representations phorm
+ * offers and the only one that can be converted into the phive and ddd object models. The
+ * <code>...AsXML</code>, <code>...AsHtml</code> and <code>...AsPdf</code> variants exist for
+ * callers that want to store, display or print the server rendered representation instead. The
+ * <code>...AsPdf</code> variants require phorm 2.3.0 or later.
  * <p>
  * Every method that returns a typed result takes the payload as a <code>byte []</code> or as an
  * {@link IHasInputStream}. The latter is streamed to phorm, so a large document is never held in
  * memory as a whole - use {@link com.helger.base.io.stream.HasInputStream} to build one from an
- * arbitrary {@link InputStream} supplier. The <code>...AsXML</code> and <code>...AsHtml</code>
- * variants take a <code>byte []</code> only.
+ * arbitrary {@link InputStream} supplier. The <code>...AsXML</code>, <code>...AsHtml</code> and
+ * <code>...AsPdf</code> variants take a <code>byte []</code> only.
  * <p>
  * Create one with the {@link #builder()} and reuse it - it holds an HTTP connection pool:
  *
@@ -256,7 +257,6 @@ public class PhormClient implements AutoCloseable
    *        <code>phorm.api.requiredtoken</code>. May be <code>null</code> only if the target
    *        instance requires no token.
    */
-  @Deprecated (forRemoval = true, since = "1.1.0")
   public PhormClient (@NonNull @Nonempty final String sBaseURL, @Nullable final String sToken)
   {
     this (sBaseURL,
@@ -587,6 +587,30 @@ public class PhormClient implements AutoCloseable
     if (ret == null)
       throw new PhormClientException (EPhormErrorType.RESPONSE_ERROR,
                                       "The phorm response carries no HTML body",
+                                      aResponse);
+    return ret;
+  }
+
+  private byte @NonNull [] _postAsPdf (@NonNull @Nonempty final String sPath,
+                                       @Nullable final String sQuery,
+                                       @NonNull final HttpEntity aEntity) throws PhormClientException
+  {
+    final PhormRawResponse aResponse = _post (sPath, sQuery, aEntity, EPhormResponseFormat.PDF);
+    _checkForError (aResponse, EPhormResponseFormat.PDF);
+
+    // phorm before 2.3.0 does not know PDF and falls back to JSON
+    if (!aResponse.hasMimeType (EPhormResponseFormat.PDF.getMimeType ()))
+      throw new PhormClientException (EPhormErrorType.RESPONSE_ERROR,
+                                      "phorm did not answer with a PDF but with '" +
+                                                                      aResponse.getContentType () +
+                                                                      "' - PDF reports require phorm 2.3.0 or later",
+                                      aResponse);
+
+    // The body was read for this call only, so it does not need to be copied
+    final byte [] ret = aResponse.directGetBody ();
+    if (ret == null || ret.length == 0)
+      throw new PhormClientException (EPhormErrorType.RESPONSE_ERROR,
+                                      "The phorm response carries no PDF body",
                                       aResponse);
     return ret;
   }
@@ -1072,6 +1096,31 @@ public class PhormClient implements AutoCloseable
   }
 
   /**
+   * Validate an XML document and get the server rendered PDF report. Calls
+   * <code>POST /api/validate/{vesid}</code> with <code>Accept: application/pdf</code>. Requires
+   * phorm 2.3.0 or later.
+   *
+   * @param aVESID
+   *        The rule set to validate against. May not be <code>null</code>.
+   * @param aPayload
+   *        The XML document to be validated. May not be <code>null</code>.
+   * @return The bytes of the ready to print PDF report. Never <code>null</code>.
+   * @throws PhormClientException
+   *         With {@link EPhormErrorType#RESPONSE_ERROR} if phorm does not answer with a PDF (older
+   *         than 2.3.0), or on any of the problems listed at
+   *         {@link #validate(DVRCoordinate, byte[])}.
+   * @since 1.1.0
+   */
+  public byte @NonNull [] validateAsPdf (@NonNull final DVRCoordinate aVESID,
+                                         final byte @NonNull [] aPayload) throws PhormClientException
+  {
+    ValueEnforcer.notNull (aVESID, "VESID");
+    return _postAsPdf (CPhormClient.PATH_VALIDATE + aVESID.getAsSingleID (),
+                       null,
+                       _createEntity (aPayload, CMimeType.APPLICATION_XML));
+  }
+
+  /**
    * Determine the format and payload specifics of an XML document, without validating it. Calls
    * <code>POST /api/determinedoctype</code>.
    *
@@ -1208,6 +1257,24 @@ public class PhormClient implements AutoCloseable
   public String determineAndValidateAsHtml (final byte @NonNull [] aPayload) throws PhormClientException
   {
     return _postAsHtml (CPhormClient.PATH_DD_AND_VALIDATE, null, _createEntity (aPayload, CMimeType.APPLICATION_XML));
+  }
+
+  /**
+   * Determine the document type, validate, and get the server rendered PDF report. Calls
+   * <code>POST /api/dd_and_validate</code> with <code>Accept: application/pdf</code>. Requires
+   * phorm 2.3.0 or later.
+   *
+   * @param aPayload
+   *        The XML document to be validated. May not be <code>null</code>.
+   * @return The bytes of the ready to print PDF report. Never <code>null</code>.
+   * @throws PhormClientException
+   *         With {@link EPhormErrorType#RESPONSE_ERROR} if phorm does not answer with a PDF (older
+   *         than 2.3.0), or on any of the problems listed at {@link #determineAndValidate(byte[])}.
+   * @since 1.1.0
+   */
+  public byte @NonNull [] determineAndValidateAsPdf (final byte @NonNull [] aPayload) throws PhormClientException
+  {
+    return _postAsPdf (CPhormClient.PATH_DD_AND_VALIDATE, null, _createEntity (aPayload, CMimeType.APPLICATION_XML));
   }
 
   /**
@@ -1459,6 +1526,71 @@ public class PhormClient implements AutoCloseable
     return _postAsHtml (CPhormClient.PATH_HYBRID_VALIDATE,
                         getCountryQuery (sCountryID),
                         _createEntity (aPayload, CMimeType.APPLICATION_PDF));
+  }
+
+  /**
+   * Validate a hybrid PDF invoice with the phorm side default country rules and get the server
+   * rendered PDF report. Requires phorm 2.3.0 or later.
+   *
+   * @param aPayload
+   *        The PDF document to be validated. May not be <code>null</code>.
+   * @return The bytes of the ready to print PDF report. Never <code>null</code>.
+   * @throws PhormClientException
+   *         On any of the problems listed at
+   *         {@link #hybridValidateAsPdf(byte[], EPhormHybridCountry)}.
+   * @since 1.1.0
+   */
+  public byte @NonNull [] hybridValidateAsPdf (final byte @NonNull [] aPayload) throws PhormClientException
+  {
+    return hybridValidateAsPdf (aPayload, (EPhormHybridCountry) null);
+  }
+
+  /**
+   * Validate a hybrid PDF invoice and get the server rendered PDF report. Calls
+   * <code>POST /api/hybrid_validate</code> with <code>Accept: application/pdf</code>. Requires
+   * phorm 2.3.0 or later.
+   *
+   * @param aPayload
+   *        The PDF document to be validated. May not be <code>null</code>.
+   * @param eCountry
+   *        The country whose specific rules shall be applied. May be <code>null</code>.
+   * @return The bytes of the ready to print PDF report. Never <code>null</code>.
+   * @throws PhormClientException
+   *         With {@link EPhormErrorType#RESPONSE_ERROR} if phorm does not answer with a PDF (older
+   *         than 2.3.0), or on any of the problems listed at
+   *         {@link #hybridValidate(byte[], EPhormHybridCountry)}.
+   * @since 1.1.0
+   */
+  public byte @NonNull [] hybridValidateAsPdf (final byte @NonNull [] aPayload,
+                                               @Nullable final EPhormHybridCountry eCountry) throws PhormClientException
+  {
+    return _postAsPdf (CPhormClient.PATH_HYBRID_VALIDATE,
+                       _getCountryQuery (eCountry),
+                       _createEntity (aPayload, CMimeType.APPLICATION_PDF));
+  }
+
+  /**
+   * Validate a hybrid PDF invoice against the rules of an arbitrary country and get the server
+   * rendered PDF report. Requires phorm 2.3.0 or later.
+   *
+   * @param aPayload
+   *        The PDF document to be validated. May not be <code>null</code>.
+   * @param sCountryID
+   *        The ID of the country whose specific rules shall be applied. May be <code>null</code> or
+   *        empty to use the phorm side default. See {@link #hybridValidate(byte[], String)} for why
+   *        this exists.
+   * @return The bytes of the ready to print PDF report. Never <code>null</code>.
+   * @throws PhormClientException
+   *         If the country code is not a plain code, or on any of the problems listed at
+   *         {@link #hybridValidateAsPdf(byte[], EPhormHybridCountry)}.
+   * @since 1.1.0
+   */
+  public byte @NonNull [] hybridValidateAsPdf (final byte @NonNull [] aPayload,
+                                               @Nullable final String sCountryID) throws PhormClientException
+  {
+    return _postAsPdf (CPhormClient.PATH_HYBRID_VALIDATE,
+                       getCountryQuery (sCountryID),
+                       _createEntity (aPayload, CMimeType.APPLICATION_PDF));
   }
 
   /**

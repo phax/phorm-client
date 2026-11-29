@@ -45,7 +45,13 @@ public enum EPhormResponseFormat implements IHasID <String>
    *
    * @since 1.1.0
    */
-  TEXT ("text", CMimeType.TEXT_PLAIN);
+  TEXT ("text", CMimeType.TEXT_PLAIN),
+  /**
+   * A ready to print PDF report - only offered by the validation APIs of phorm 2.3.0 and later
+   *
+   * @since 1.1.0
+   */
+  PDF ("pdf", CMimeType.APPLICATION_PDF);
 
   private final String m_sID;
   private final IMimeType m_aMimeType;
