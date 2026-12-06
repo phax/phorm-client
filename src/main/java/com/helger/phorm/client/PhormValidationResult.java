@@ -29,11 +29,14 @@ import com.helger.base.tostring.ToStringGenerator;
 import com.helger.ddd.DocumentDetails;
 import com.helger.ddd.DocumentDetailsJsonHelper;
 import com.helger.diagnostics.error.list.ErrorList;
+import com.helger.json.IJson;
+import com.helger.json.IJsonArray;
 import com.helger.json.IJsonObject;
 import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.peppolid.factory.IIdentifierFactory;
 import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.result.json.CPhiveJson;
+import com.helger.phive.result.CPhiveResult;
+import com.helger.phive.result.PhiveResultHelper;
 import com.helger.phive.result.json.PhiveJsonHelper;
 
 /**
@@ -49,6 +52,9 @@ import com.helger.phive.result.json.PhiveJsonHelper;
 @Immutable
 public class PhormValidationResult
 {
+  /** The name of the structured error location in the phive result format 1.0 (phorm &lt; 3.1.0) */
+  private static final String JSON_ERROR_LOCATION_OBJ_V1 = "errorLocationObj";
+
   private final PhormRawResponse m_aRawResponse;
   private final IJsonObject m_aJson;
   private final DocumentDetails m_aDocumentDetails;
@@ -111,7 +117,7 @@ public class PhormValidationResult
    */
   public boolean isSuccess ()
   {
-    return m_aJson.getAsBoolean (CPhiveJson.JSON_SUCCESS, false);
+    return m_aJson.getAsBoolean (CPhiveResult.SUCCESS, false);
   }
 
   /**
@@ -119,7 +125,7 @@ public class PhormValidationResult
    */
   public boolean isInterrupted ()
   {
-    return m_aJson.getAsBoolean (CPhiveJson.JSON_INTERRUPTED, false);
+    return m_aJson.getAsBoolean (CPhiveResult.INTERRUPTED, false);
   }
 
   /**
@@ -129,7 +135,7 @@ public class PhormValidationResult
   @Nullable
   public String getMostSevereErrorLevel ()
   {
-    return m_aJson.getAsString (CPhiveJson.JSON_MOST_SEVERE_ERROR_LEVEL);
+    return m_aJson.getAsString (CPhiveResult.MOST_SEVERE_ERROR_LEVEL);
   }
 
   /**
@@ -212,7 +218,7 @@ public class PhormValidationResult
   @Nullable
   public IJsonObject getServerException ()
   {
-    return m_aJson.getAsObject (CPhiveJson.JSON_EXCEPTION);
+    return m_aJson.getAsObject (CPhiveResult.EXCEPTION);
   }
 
   /**
@@ -246,6 +252,42 @@ public class PhormValidationResult
   }
 
   /**
+   * phorm before 3.1.0 delivers the phive result format 1.0, in which the structured error location
+   * is called <code>errorLocationObj</code> and <code>errorLocation</code> is a string. phive only
+   * reads the structured <code>errorLocation</code>, so it is replaced in a copy of the response.
+   *
+   * @param aJson
+   *        The response body. May not be <code>null</code>.
+   * @return The response body itself if it is not in the format 1.0, a modified copy otherwise.
+   *         Never <code>null</code>.
+   */
+  @NonNull
+  private static IJsonObject _getWithStructuredErrorLocations (@NonNull final IJsonObject aJson)
+  {
+    if (aJson.containsKey (CPhiveResult.FORMAT_VERSION_NAME) || !aJson.containsKey (CPhiveResult.RESULTS))
+      return aJson;
+
+    final IJsonObject ret = aJson.getClone ();
+    final IJsonArray aResults = ret.getAsArray (CPhiveResult.RESULTS);
+    if (aResults != null)
+      for (final IJson aResult : aResults)
+        if (aResult.isObject ())
+        {
+          final IJsonArray aItems = aResult.getAsObject ().getAsArray (CPhiveResult.ITEMS);
+          if (aItems != null)
+            for (final IJson aItem : aItems)
+              if (aItem.isObject ())
+              {
+                final IJsonObject aItemObj = aItem.getAsObject ();
+                final IJsonObject aLocation = aItemObj.getAsObject (JSON_ERROR_LOCATION_OBJ_V1);
+                if (aLocation != null)
+                  aItemObj.add (CPhiveResult.ERROR_LOCATION, aLocation);
+              }
+        }
+    return ret;
+  }
+
+  /**
    * Build a result from a phorm JSON response. This is what the client does internally for every
    * validating API.
    *
@@ -274,7 +316,9 @@ public class PhormValidationResult
     final EPhormHybridCountry eCountry = EPhormHybridCountry.getFromIDOrNull (aJson.getAsString (CPhormClient.JSON_COUNTRY));
 
     // May be null, e.g. if the server reported an exception instead of a result
-    final ValidationResultList aVRL = PhiveJsonHelper.getAsValidationResultList (aJson);
+    final ValidationResultList aVRL = PhiveJsonHelper.getAsValidationResultList (_getWithStructuredErrorLocations (aJson),
+                                                                                 EPhormValidationType::getAnyValidationTypeFromIDOrNull,
+                                                                                 PhiveResultHelper::createValidationSource);
 
     return new PhormValidationResult (aResponse, aJson, aDD, aVRL, eCountry);
   }

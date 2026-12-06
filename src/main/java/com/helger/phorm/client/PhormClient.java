@@ -92,6 +92,9 @@ import com.helger.xml.microdom.IMicroDocument;
  * callers that want to store, display or print the server rendered representation instead. The
  * <code>...AsPdf</code> variants require phorm 3.0.0 or later.
  * <p>
+ * phorm 3.1.0 and later deliver the validation results in the phive result format 2.0. The results
+ * of older phorm versions (format 1.0) can still be read.
+ * <p>
  * Every method that returns a typed result takes the payload as a <code>byte []</code> or as an
  * {@link IHasInputStream}. The latter is streamed to phorm, so a large document is never held in
  * memory as a whole - use {@link com.helger.base.io.stream.HasInputStream} to build one from an
@@ -1059,7 +1062,9 @@ public class PhormClient implements AutoCloseable
    *        The rule set to validate against. May not be <code>null</code>.
    * @param aPayload
    *        The XML document to be validated. May not be <code>null</code>.
-   * @return The <code>validationResults</code> XML document. Never <code>null</code>.
+   * @return The <code>validationResults</code> XML document. Since phorm 3.1.0 it contains the
+   *         phive result format 2.0 together with the previous elements, still without a
+   *         namespace. Never <code>null</code>.
    * @throws PhormClientException
    *         On any of the problems listed at {@link #validate(DVRCoordinate, byte[])}.
    */
@@ -1233,7 +1238,9 @@ public class PhormClient implements AutoCloseable
    *
    * @param aPayload
    *        The XML document to be validated. May not be <code>null</code>.
-   * @return The <code>validationResults</code> XML document. Never <code>null</code>.
+   * @return The <code>validationResults</code> XML document. Since phorm 3.1.0 it contains the
+   *         phive result format 2.0 together with the previous elements, still without a
+   *         namespace. Never <code>null</code>.
    * @throws PhormClientException
    *         On any of the problems listed at {@link #determineAndValidate(byte[])}.
    */
@@ -1412,7 +1419,9 @@ public class PhormClient implements AutoCloseable
    *
    * @param aPayload
    *        The PDF document to be validated. May not be <code>null</code>.
-   * @return The <code>validationResults</code> XML document. Never <code>null</code>.
+   * @return The <code>validationResults</code> XML document. Since phorm 3.1.0 it contains the
+   *         phive result format 2.0 together with the previous elements, still without a
+   *         namespace. Never <code>null</code>.
    * @throws PhormClientException
    *         On any of the problems listed at {@link #hybridValidate(byte[], EPhormHybridCountry)}.
    */
@@ -1430,7 +1439,9 @@ public class PhormClient implements AutoCloseable
    *        The PDF document to be validated. May not be <code>null</code>.
    * @param eCountry
    *        The country whose specific rules shall be applied. May be <code>null</code>.
-   * @return The <code>validationResults</code> XML document. Never <code>null</code>.
+   * @return The <code>validationResults</code> XML document. Since phorm 3.1.0 it contains the
+   *         phive result format 2.0 together with the previous elements, still without a
+   *         namespace. Never <code>null</code>.
    * @throws PhormClientException
    *         On any of the problems listed at {@link #hybridValidate(byte[], EPhormHybridCountry)}.
    */
@@ -1453,7 +1464,9 @@ public class PhormClient implements AutoCloseable
    *        The ID of the country whose specific rules shall be applied. May be <code>null</code> or
    *        empty to use the phorm side default. See {@link #hybridValidate(byte[], String)} for why
    *        this exists.
-   * @return The <code>validationResults</code> XML document. Never <code>null</code>.
+   * @return The <code>validationResults</code> XML document. Since phorm 3.1.0 it contains the
+   *         phive result format 2.0 together with the previous elements, still without a
+   *         namespace. Never <code>null</code>.
    * @throws PhormClientException
    *         If the country code is not a plain code, or on any of the problems listed at
    *         {@link #hybridValidate(byte[], EPhormHybridCountry)}.

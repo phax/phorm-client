@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -161,6 +162,190 @@ public final class PhormValidationResultTest
     assertEquals ("Business process MUST be provided.",
                   aResult.getAllErrors ().getFirstOrNull ().getErrorText (Locale.US));
     assertEquals ("PEPPOL-EN16931-R110", aResult.getAllFailures ().getAtIndex (1, null).getErrorID ());
+  }
+
+  @Test
+  public void testResultFormat20 () throws PhormClientException
+  {
+    // The phive result format 2.0 of phorm 3.1.0 and later, including the per layer "success" and
+    // the "errorLocationObj" of the previous format
+    final String sJson = """
+        {
+          "invocationDateTime": "2026-12-06T09:33:34.606659Z",
+          "invocationDurationMillis": 7,
+          "formatVersion": "2.0",
+          "validationDateTime": "2026-12-06T10:33:34.607+01:00",
+          "validationSource": { "sourceTypeID": "xml", "partialSource": false },
+          "validity": "invalid",
+          "success": false,
+          "interrupted": true,
+          "mostSevereErrorLevel": "ERROR",
+          "results": [
+            {
+              "success": "FALSE",
+              "validity": "invalid",
+              "artifactType": "xsd",
+              "artifactPathType": "classpath",
+              "artifactPath": "/schemas/UBL-Invoice-2.1.xsd",
+              "items": [
+                {
+                  "errorLevel": "ERROR",
+                  "errorLocation": { "resource": "in-memory", "line": 17, "col": 4 },
+                  "errorLocationObj": { "resource": "in-memory", "line": 17, "col": 4 },
+                  "errorText": "cvc-elt.1.a: Cannot find the declaration of element 'Invoice'."
+                }
+              ],
+              "durationMS": 3
+            },
+            {
+              "success": "UNDEFINED",
+              "validity": "not-applicable",
+              "artifactType": "schematron-xslt2",
+              "artifactPathType": "classpath",
+              "artifactPath": "/rules/optional.xslt",
+              "items": [],
+              "durationMS": 0
+            },
+            {
+              "success": "UNDEFINED",
+              "validity": "skipped",
+              "artifactType": "schematron-xslt2",
+              "artifactPathType": "classpath",
+              "artifactPath": "/rules/PEPPOL-EN16931-UBL.xslt",
+              "items": [],
+              "durationMS": 0
+            }
+          ],
+          "durationMS": 3
+        }
+        """;
+    final PhormValidationResult aResult = PhormValidationResult.createFromResponse (_resp (400, sJson),
+                                                                                    SimpleIdentifierFactory.INSTANCE);
+    assertFalse (aResult.isSuccess ());
+    assertTrue (aResult.isInterrupted ());
+    assertEquals ("ERROR", aResult.getMostSevereErrorLevel ());
+
+    final ValidationResultList aVRL = aResult.getValidationResultList ();
+    assertNotNull (aVRL);
+    assertEquals (3, aVRL.size ());
+    assertEquals (EExtendedValidity.INVALID, aResult.getOverallValidity ());
+    assertEquals (EExtendedValidity.NOT_APPLICABLE, aVRL.get (1).getValidity ());
+    assertEquals (EExtendedValidity.SKIPPED, aVRL.get (2).getValidity ());
+
+    // The structured error location is restored
+    assertEquals (1, aResult.getAllErrors ().size ());
+    assertEquals (17, aResult.getAllErrors ().getFirstOrNull ().getErrorLocation ().getLineNumber ());
+    assertEquals (4, aResult.getAllErrors ().getFirstOrNull ().getErrorLocation ().getColumnNumber ());
+  }
+
+  @Test
+  public void testHybridLayers () throws PhormClientException
+  {
+    // The phorm specific validation types of /api/hybrid_validate
+    final String sJson = """
+        {
+          "formatVersion": "2.0",
+          "validationSource": { "sourceTypeID": "binary", "partialSource": false },
+          "validity": "invalid",
+          "success": false,
+          "interrupted": false,
+          "mostSevereErrorLevel": "ERROR",
+          "country": "DE",
+          "results": [
+            {
+              "success": "FALSE",
+              "validity": "invalid",
+              "artifactType": "pdf-hybrid-carrier",
+              "artifactPathType": "classpath",
+              "artifactPath": "kaltblut/HybridValidator/BR-HYBRID",
+              "items": [
+                {
+                  "errorLevel": "ERROR",
+                  "errorID": "BR-HYBRID-DE-01",
+                  "errorText": "The XMP profile does not match the embedded XML"
+                }
+              ],
+              "durationMS": 1
+            },
+            {
+              "success": "FALSE",
+              "validity": "invalid",
+              "artifactType": "hybrid-embedded-xml",
+              "artifactPathType": "classpath",
+              "artifactPath": "phorm/HybridValidator/EMBEDDED-XML",
+              "items": [
+                {
+                  "errorLevel": "ERROR",
+                  "errorText": "The embedded XML could not be parsed"
+                }
+              ],
+              "durationMS": 0
+            }
+          ],
+          "durationMS": 1
+        }
+        """;
+    final PhormValidationResult aResult = PhormValidationResult.createFromResponse (_resp (400, sJson),
+                                                                                    SimpleIdentifierFactory.INSTANCE);
+    assertFalse (aResult.isSuccess ());
+    assertEquals (EPhormHybridCountry.DE, aResult.getCountry ());
+
+    // Both phorm specific layers are contained
+    final ValidationResultList aVRL = aResult.getValidationResultList ();
+    assertNotNull (aVRL);
+    assertEquals (2, aVRL.size ());
+    assertSame (EPhormValidationType.PDF_HYBRID_CARRIER, aVRL.get (0).getValidationArtefact ().getValidationType ());
+    assertSame (EPhormValidationType.HYBRID_EMBEDDED_XML, aVRL.get (1).getValidationArtefact ().getValidationType ());
+    assertEquals (2, aResult.getAllErrors ().size ());
+    assertEquals ("BR-HYBRID-DE-01", aResult.getAllErrors ().getFirstOrNull ().getErrorID ());
+  }
+
+  @Test
+  public void testResultFormat10ErrorLocation () throws PhormClientException
+  {
+    // phorm before 3.1.0 calls the structured error location "errorLocationObj"
+    final String sJson = """
+        {
+          "success": false,
+          "interrupted": false,
+          "mostSevereErrorLevel": "ERROR",
+          "results": [
+            {
+              "success": "FALSE",
+              "validity": "invalid",
+              "artifactType": "schematron-xslt",
+              "artifactPathType": "classpath",
+              "artifactPath": "/rules/PEPPOL-EN16931-UBL.xslt",
+              "items": [
+                {
+                  "errorLevel": "ERROR",
+                  "errorID": "PEPPOL-EN16931-R001",
+                  "errorLocation": "/Invoice[1]",
+                  "errorLocationObj": { "resource": "/Invoice[1]", "line": 3, "col": 7 },
+                  "errorText": "Business process MUST be provided."
+                }
+              ],
+              "durationMS": 640
+            }
+          ]
+        }
+        """;
+    final PhormValidationResult aResult = PhormValidationResult.createFromResponse (_resp (400, sJson),
+                                                                                    SimpleIdentifierFactory.INSTANCE);
+    // The old artefact type ID is still resolved
+    assertNotNull (aResult.getValidationResultList ());
+    assertEquals (1, aResult.getValidationResultList ().size ());
+    assertEquals (1, aResult.getAllErrors ().size ());
+    assertEquals ("/Invoice[1]", aResult.getAllErrors ().getFirstOrNull ().getErrorLocation ().getResourceID ());
+    assertEquals (3, aResult.getAllErrors ().getFirstOrNull ().getErrorLocation ().getLineNumber ());
+    assertEquals (7, aResult.getAllErrors ().getFirstOrNull ().getErrorLocation ().getColumnNumber ());
+    // The original response is not modified
+    assertNotNull (aResult.getAsJson ()
+                          .getAsArray ("results")
+                          .getObjectAtIndex (0)
+                          .getAsArray ("items")
+                          .getObjectAtIndex (0)
+                          .getAsString ("errorLocation"));
   }
 
   @Test

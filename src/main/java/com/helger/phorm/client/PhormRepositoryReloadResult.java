@@ -31,7 +31,7 @@ import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.json.IJson;
 import com.helger.json.IJsonArray;
 import com.helger.json.IJsonObject;
-import com.helger.phive.result.json.CPhiveJson;
+import com.helger.phive.result.CPhiveResult;
 import com.helger.phive.result.json.PhiveJsonHelper;
 
 /**
@@ -133,7 +133,7 @@ public class PhormRepositoryReloadResult
    */
   public boolean isSuccess ()
   {
-    return m_aJson.getAsBoolean (CPhiveJson.JSON_SUCCESS, false);
+    return m_aJson.getAsBoolean (CPhiveResult.SUCCESS, false);
   }
 
   /**
@@ -186,7 +186,7 @@ public class PhormRepositoryReloadResult
   @Nullable
   public IJsonObject getServerException ()
   {
-    return m_aJson.getAsObject (CPhiveJson.JSON_EXCEPTION);
+    return m_aJson.getAsObject (CPhiveResult.EXCEPTION);
   }
 
   @Override
@@ -216,7 +216,7 @@ public class PhormRepositoryReloadResult
     ValueEnforcer.notNull (aResponse, "Response");
 
     final IJsonObject aJson = aResponse.getBodyAsJsonObjectOrThrow ();
-    final boolean bSuccess = aJson.getAsBoolean (CPhiveJson.JSON_SUCCESS, false);
+    final boolean bSuccess = aJson.getAsBoolean (CPhiveResult.SUCCESS, false);
 
     final ErrorList aErrors = new ErrorList ();
     final IJsonArray aJsonErrors = aJson.getAsArray (CPhormClient.JSON_ERRORS);

@@ -14,7 +14,7 @@ It covers all five phorm validation APIs, the version API and the two admin APIs
 [ddd](https://github.com/phax/ddd) object models, and keeps the unparsed HTTP response reachable for
 everything the typed model does not cover.
 
-* Requires Java 17 or newer
+* Requires Java 21 or newer
 * Built on [ph-httpclient](https://github.com/phax/ph-web) and [ph-json](https://github.com/phax/ph-commons)
 
 # Usage
@@ -222,6 +222,15 @@ Add the following to your `pom.xml` to use this artifact, replacing `x.y.z` with
 ```
 
 # News and noteworthy
+
+v2.0.0 - work in progress
+* New major version, because of these breaking changes:
+  * Java 21 is the baseline
+  * Updated to phive 13.0.1, whose types are part of the API of this library (e.g. `ValidationResultList`, `EExtendedValidity`)
+* Updated to ph-schematron 11.2.0
+* Supports the phive result format 2.0 of phorm 3.1.0 and later.
+  The results of older phorm versions (format 1.0) can still be read, including their structured error locations (`errorLocationObj`)
+* The validation layers of the phorm specific validation types `pdf-hybrid-carrier` and `hybrid-embedded-xml` of `hybridValidate (...)` are now contained in the `ValidationResultList` (new enum `EPhormValidationType`) - previously they were silently dropped
 
 v1.1.0 - 2026-11-29
 * Added the admin APIs `GET /api/admin/repositories` (`getAdminRepositories ()`) and

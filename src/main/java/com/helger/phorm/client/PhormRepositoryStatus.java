@@ -35,7 +35,7 @@ import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.json.IJson;
 import com.helger.json.IJsonArray;
 import com.helger.json.IJsonObject;
-import com.helger.phive.result.json.CPhiveJson;
+import com.helger.phive.result.CPhiveResult;
 
 /**
  * The state of the external repositories of a phorm instance, as reported by the admin API
@@ -165,7 +165,7 @@ public class PhormRepositoryStatus
   @Nullable
   public IJsonObject getServerException ()
   {
-    return m_aJson.getAsObject (CPhiveJson.JSON_EXCEPTION);
+    return m_aJson.getAsObject (CPhiveResult.EXCEPTION);
   }
 
   @Override
