@@ -223,7 +223,7 @@ Add the following to your `pom.xml` to use this artifact, replacing `x.y.z` with
 
 # News and noteworthy
 
-v2.0.0 - work in progress
+v2.0.0 - 2026-12-06
 * New major version, because of these breaking changes:
   * Java 21 is the baseline
   * Updated to phive 13.0.1, whose types are part of the API of this library (e.g. `ValidationResultList`, `EExtendedValidity`)
