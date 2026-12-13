@@ -223,6 +223,10 @@ Add the following to your `pom.xml` to use this artifact, replacing `x.y.z` with
 
 # News and noteworthy
 
+v2.0.1 - work in progress
+* Requires at least ph-commons 12.9.2
+* Added the new class `CPhormClientVersion` with the constants `BUILD_VERSION` and `BUILD_TIMESTAMP`, read from the build-time generated `phorm-client-version.properties`
+
 v2.0.0 - 2026-12-06
 * New major version, because of these breaking changes:
   * Java 21 is the baseline
